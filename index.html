@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger & Lend — Loan Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12151A;
+    --surface:#181D24;
+    --surface-2:#1F2530;
+    --surface-3:#262D3A;
+    --border:#2B3340;
+    --text:#EDEEF0;
+    --text-dim:#9AA3AF;
+    --text-faint:#666F7D;
+    --gold:#C6A15B;
+    --gold-dim:#8A7442;
+    --green:#4CA679;
+    --green-dim:#2F5D45;
+    --rust:#C1594A;
+    --rust-dim:#6B3129;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;line-height:1.5;}
+  h1,h2,h3,.display{font-family:'Fraunces',serif;font-weight:600;letter-spacing:-0.01em;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  a{color:inherit;}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:'Inter',sans-serif;font-size:14px;}
+
+  /* ---- Layout ---- */
+  .app{display:grid;grid-template-columns:220px 1fr;min-height:100vh;}
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);padding:24px 16px;display:flex;flex-direction:column;gap:24px;}
+  .brand{display:flex;flex-direction:column;gap:2px;padding:0 8px;}
+  .brand .mark{font-size:22px;font-family:'Fraunces',serif;font-weight:700;color:var(--gold);}
+  .brand .sub{font-size:11px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;}
+  nav{display:flex;flex-direction:column;gap:2px;}
+  nav button{
+    background:transparent;border:none;color:var(--text-dim);text-align:left;
+    padding:10px 12px;border-radius:8px;font-size:13.5px;font-weight:500;
+    display:flex;align-items:center;gap:10px;transition:background .15s, color .15s;
+  }
+  nav button .dot{width:5px;height:5px;border-radius:50%;background:var(--text-faint);flex-shrink:0;}
+  nav button:hover{background:var(--surface-2);color:var(--text);}
+  nav button.active{background:var(--surface-2);color:var(--gold);}
+  nav button.active .dot{background:var(--gold);}
+  .sidebar-foot{margin-top:auto;padding:0 8px;font-size:11px;color:var(--text-faint);}
+
+  main{padding:32px 40px;max-width:1180px;}
+  .view{display:none;}
+  .view.active{display:block;}
+  .view-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:24px;gap:16px;flex-wrap:wrap;}
+  .view-head h1{font-size:26px;margin:0 0 4px;}
+  .view-head p{margin:0;color:var(--text-dim);font-size:13px;}
+
+  .btn{background:var(--gold);color:#181205;border:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:13.5px;}
+  .btn:hover{background:#d4ae66;}
+  .btn.secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--border);}
+  .btn.secondary:hover{background:var(--surface-3);}
+  .btn.danger{background:transparent;color:var(--rust);border:1px solid var(--rust-dim);}
+  .btn.danger:hover{background:var(--rust-dim);color:#fff;}
+  .btn.small{padding:6px 10px;font-size:12px;border-radius:6px;}
+
+  /* ---- Ledger tape (signature element) ---- */
+  .tape-wrap{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);margin-bottom:28px;overflow:hidden;}
+  .tape-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--text-faint);padding:10px 16px 0;}
+  .tape{display:flex;gap:0;overflow-x:auto;padding:8px 0 16px;}
+  .tape::-webkit-scrollbar{height:6px;}
+  .tape::-webkit-scrollbar-thumb{background:var(--surface-3);border-radius:4px;}
+  .tape-item{flex:0 0 auto;padding:8px 18px;border-right:1px dashed var(--border);min-width:150px;}
+  .tape-item:last-child{border-right:none;}
+  .tape-item .t-date{font-size:10px;color:var(--text-faint);}
+  .tape-item .t-desc{font-size:12px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;}
+  .tape-item .t-amt{font-size:14px;font-weight:600;}
+  .tape-item .t-amt.in{color:var(--green);}
+  .tape-item .t-amt.out{color:var(--rust);}
+  .tape-empty{padding:16px;color:var(--text-faint);font-size:12.5px;}
+
+  /* ---- Cards / stats ---- */
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:28px;}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;}
+  .stat-card .label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-faint);margin-bottom:8px;}
+  .stat-card .value{font-size:24px;font-weight:600;font-family:'IBM Plex Mono',monospace;}
+  .stat-card .value.gold{color:var(--gold);}
+  .stat-card .value.green{color:var(--green);}
+  .stat-card .value.rust{color:var(--rust);}
+  .stat-card .foot{font-size:11.5px;color:var(--text-faint);margin-top:6px;}
+
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px;}
+  .panel h3{margin:0 0 14px;font-size:16px;}
+  .panel-sub{color:var(--text-faint);font-size:12px;margin:-10px 0 16px;}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{text-align:left;color:var(--text-faint);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:8px 10px;border-bottom:1px solid var(--border);}
+  td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text-dim);}
+  tr:last-child td{border-bottom:none;}
+  td.num, th.num{font-family:'IBM Plex Mono',monospace;text-align:right;}
+  td.strong{color:var(--text);font-weight:600;}
+  .empty-row td{text-align:center;color:var(--text-faint);padding:24px;}
+
+  .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.02em;}
+  .badge.active{background:var(--green-dim);color:#9be0bd;}
+  .badge.paid{background:var(--surface-3);color:var(--text-dim);}
+  .badge.overdue{background:var(--rust-dim);color:#f0aca2;}
+  .badge.defaulted{background:#3a1a17;color:#e08b7d;border:1px solid var(--rust-dim);}
+
+  form .field{margin-bottom:14px;}
+  form label{display:block;font-size:12px;color:var(--text-dim);margin-bottom:5px;font-weight:500;}
+  form label .hint{color:var(--text-faint);font-weight:400;}
+  input[type=text],input[type=number],input[type=date],input[type=tel],input[type=email],select,textarea{
+    width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    padding:9px 11px;border-radius:7px;outline:none;
+  }
+  input:focus,select:focus,textarea:focus{border-color:var(--gold-dim);}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+  .rate-suggest{background:var(--surface-2);border:1px solid var(--gold-dim);border-radius:8px;padding:12px 14px;font-size:12.5px;color:var(--text-dim);margin-top:-4px;margin-bottom:14px;}
+  .rate-suggest .big{color:var(--gold);font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;}
+  .rate-warn{color:var(--rust);font-weight:600;}
+
+  .tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--border);}
+  .tabs button{background:none;border:none;color:var(--text-faint);padding:9px 4px;margin-right:18px;font-size:13px;font-weight:600;border-bottom:2px solid transparent;}
+  .tabs button.active{color:var(--gold);border-bottom-color:var(--gold);}
+
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(10,12,15,.6);z-index:50;align-items:center;justify-content:center;}
+  .modal-bg.active{display:flex;}
+  .modal{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:22px;width:380px;max-width:90vw;}
+  .modal h3{margin-top:0;}
+  .modal .field{margin-bottom:12px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+
+  .toast{position:fixed;bottom:20px;right:20px;background:var(--surface-3);border:1px solid var(--gold-dim);color:var(--text);padding:12px 18px;border-radius:8px;font-size:13px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none;z-index:100;}
+  .toast.show{opacity:1;transform:translateY(0);}
+
+  .rate-table th, .rate-table td{font-size:12.5px;}
+  .note{font-size:12px;color:var(--text-faint);line-height:1.6;}
+  .note b{color:var(--text-dim);}
+  .flag{color:var(--rust);font-weight:600;}
+
+  /* ---- Mobile top bar + hamburger drawer (hidden on desktop) ---- */
+  .mobile-topbar{display:none;}
+  .hamburger-btn{display:none;}
+  .drawer-bg{display:none;}
+
+  @media (max-width:820px){
+    .app{grid-template-columns:1fr;}
+    .sidebar{display:none;}
+    main{padding:14px;max-width:100%;}
+
+    /* Mobile top bar */
+    .mobile-topbar{
+      display:flex;align-items:center;justify-content:space-between;gap:8px;
+      padding:12px 10px;background:var(--surface);border-bottom:1px solid var(--border);
+      position:sticky;top:0;z-index:20;
+    }
+    .mobile-topbar .mark{font-family:'Fraunces',serif;font-weight:700;font-size:18px;color:var(--gold);text-align:center;}
+    .mobile-topbar .sub{font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;text-align:center;}
+    .hamburger-btn{
+      display:flex;align-items:center;justify-content:center;width:38px;height:38px;
+      background:var(--surface-2);border:1px solid var(--border);border-radius:8px;color:var(--text);flex-shrink:0;
+    }
+    .hamburger-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;}
+
+    /* Drawer */
+    .drawer-bg{
+      display:block;position:fixed;inset:0;background:rgba(10,12,15,.6);z-index:60;
+      opacity:0;pointer-events:none;transition:opacity .2s;
+    }
+    .drawer-bg.active{opacity:1;pointer-events:auto;}
+    .drawer{
+      position:fixed;top:0;left:0;bottom:0;width:78%;max-width:290px;
+      background:var(--surface);border-right:1px solid var(--border);
+      padding:20px 16px;display:flex;flex-direction:column;gap:20px;
+      transform:translateX(-100%);transition:transform .22s ease;z-index:61;
+    }
+    .drawer-bg.active .drawer{transform:translateX(0);}
+    .drawer-head{display:flex;align-items:flex-start;justify-content:space-between;padding:0 4px;}
+    .drawer-close{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;width:32px;height:32px;color:var(--text-dim);display:flex;align-items:center;justify-content:center;}
+    .drawer-close svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;}
+    #drawerNav{display:flex;flex-direction:column;gap:2px;}
+    #drawerNav button{
+      background:transparent;border:none;color:var(--text-dim);text-align:left;
+      padding:13px 12px;border-radius:8px;font-size:14.5px;font-weight:500;
+      display:flex;align-items:center;gap:10px;
+    }
+    #drawerNav button .dot{width:5px;height:5px;border-radius:50%;background:var(--text-faint);flex-shrink:0;}
+    #drawerNav button.active{background:var(--surface-2);color:var(--gold);}
+    #drawerNav button.active .dot{background:var(--gold);}
+
+    .view-head{align-items:flex-start;}
+    .view-head h1{font-size:21px;}
+    .grid2,.grid3{grid-template-columns:1fr;}
+    .stat-grid{grid-template-columns:repeat(2,1fr);gap:10px;}
+    .stat-card{padding:14px;}
+    .stat-card .value{font-size:19px;}
+    .tabs{overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;}
+    .tabs button{display:inline-block;margin-right:14px;}
+    .panel{padding:14px;}
+    input,select,textarea{font-size:16px;} /* prevents iOS zoom-on-focus */
+    .modal{width:100%;max-width:420px;}
+    .modal-bg{padding:16px;align-items:flex-end;}
+    .modal{border-radius:14px 14px 0 0;width:100%;max-width:none;}
+    .tape-item{min-width:130px;}
+
+    /* Tables -> stacked cards */
+    .panel table, .panel table thead, .panel table tbody, .panel table th, .panel table tr{display:block;}
+    .panel table thead{display:none;}
+    .panel table tr{
+      background:var(--surface-2);border:1px solid var(--border);border-radius:10px;
+      padding:4px 12px;margin-bottom:10px;
+    }
+    .panel table tr.empty-row{background:none;border:none;padding:0;}
+    .panel table td{
+      display:flex;justify-content:space-between;align-items:center;gap:12px;
+      border-bottom:1px solid var(--border);padding:10px 0;text-align:right;
+    }
+    .panel table td:last-child{border-bottom:none;}
+    .panel table td[data-label=""]{justify-content:flex-end;}
+    .panel table td[data-label=""] button{width:100%;}
+    .panel table td::before{
+      content:attr(data-label);color:var(--text-faint);font-size:11px;
+      text-transform:uppercase;letter-spacing:.05em;text-align:left;flex-shrink:0;font-weight:600;
+    }
+    .panel table td[data-label=""]::before{content:none;}
+    .panel table td.empty-row, .empty-row td{display:block;text-align:center;padding:24px 0;}
+    .empty-row td::before{content:none;}
+  }
+</style>
+</head>
+<body>
+<div class="mobile-topbar">
+  <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu">
+    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <div style="flex:1;">
+    <div class="mark" id="bizNameDisplayMobile">Ledger &amp; Lend</div>
+    <div class="sub" id="mobileViewLabel">Dashboard</div>
+  </div>
+  <span style="width:38px;"></span>
+</div>
+
+<div class="drawer-bg" id="drawerBg">
+  <aside class="drawer" id="drawer">
+    <div class="drawer-head">
+      <div>
+        <div class="mark">Ledger &amp; Lend</div>
+        <div class="sub">Loan Book</div>
+      </div>
+      <button class="drawer-close" id="drawerCloseBtn" aria-label="Close menu">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <nav id="drawerNav">
+      <button data-view="dashboard" class="active"><span class="dot"></span>Dashboard</button>
+      <button data-view="clients"><span class="dot"></span>Clients</button>
+      <button data-view="loans"><span class="dot"></span>Loans</button>
+      <button data-view="newloan"><span class="dot"></span>New Loan</button>
+      <button data-view="ledger"><span class="dot"></span>Transactions</button>
+      <button data-view="rates"><span class="dot"></span>NCA Rate Guide</button>
+      <button data-view="settings"><span class="dot"></span>Settings</button>
+    </nav>
+    <div class="sidebar-foot" style="display:block;">South African NCA-aligned rate calculations. Not legal advice.</div>
+  </aside>
+</div>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="mark" id="bizNameDisplay">Ledger &amp; Lend</div>
+      <div class="sub">Loan Book</div>
+    </div>
+    <nav id="mainNav">
+      <button data-view="dashboard" class="active"><span class="dot"></span>Dashboard</button>
+      <button data-view="clients"><span class="dot"></span>Clients</button>
+      <button data-view="loans"><span class="dot"></span>Loans</button>
+      <button data-view="newloan"><span class="dot"></span>New Loan</button>
+      <button data-view="ledger"><span class="dot"></span>Transactions</button>
+      <button data-view="rates"><span class="dot"></span>NCA Rate Guide</button>
+      <button data-view="settings"><span class="dot"></span>Settings</button>
+    </nav>
+    <div class="sidebar-foot">South African NCA-aligned<br>rate calculations. Not legal advice.</div>
+  </aside>
+
+  <main>
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="view-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p id="todayLabel"></p>
+        </div>
+      </div>
+
+      <div class="tape-wrap">
+        <div class="tape-label">Recent activity</div>
+        <div class="tape" id="tape"></div>
+      </div>
+
+      <div class="stat-grid" id="statGrid"></div>
+
+      <div class="panel">
+        <h3>Loans needing attention</h3>
+        <p class="panel-sub">Active loans with an overdue installment</p>
+        <table>
+          <thead><tr><th>Client</th><th>Loan</th><th>Category</th><th class="num">Overdue since</th><th class="num">Amount due</th><th></th></tr></thead>
+          <tbody id="overdueTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CLIENTS -->
+    <section class="view" id="view-clients">
+      <div class="view-head">
+        <div><h1>Clients</h1><p>Borrower profiles</p></div>
+        <button class="btn" onclick="openClientModal()">+ Add client</button>
+      </div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>Name</th><th>ID number</th><th>Phone</th><th>Email</th><th class="num">Active loans</th><th class="num">Outstanding</th><th></th></tr></thead>
+          <tbody id="clientsTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LOANS -->
+    <section class="view" id="view-loans">
+      <div class="view-head">
+        <div><h1>Loans</h1><p>Current and outstanding loan book</p></div>
+        <button class="btn" onclick="showView('newloan')">+ New loan</button>
+      </div>
+      <div class="tabs" id="loanTabs">
+        <button data-status="all" class="active">All</button>
+        <button data-status="active">Active</button>
+        <button data-status="overdue">Overdue</button>
+        <button data-status="paid">Paid off</button>
+        <button data-status="defaulted">Defaulted</button>
+      </div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>Client</th><th>Category</th><th class="num">Principal</th><th class="num">Rate p/a</th><th class="num">Term</th><th class="num">Outstanding</th><th>Status</th><th></th></tr></thead>
+          <tbody id="loansTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LOAN DETAIL -->
+    <section class="view" id="view-loandetail">
+      <div class="view-head">
+        <div><h1 id="ldTitle">Loan</h1><p id="ldSub"></p></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn secondary" onclick="showView('loans')">← Back to loans</button>
+        </div>
+      </div>
+      <div class="stat-grid" id="ldStats"></div>
+      <div class="panel">
+        <h3>Repayment schedule</h3>
+        <p class="panel-sub" id="ldScheduleSub"></p>
+        <table>
+          <thead><tr><th class="num">#</th><th>Due date</th><th class="num">Opening balance</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Installment</th><th class="num">Closing balance</th><th>Status</th><th></th></tr></thead>
+          <tbody id="ldTable"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h3>Loan actions</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn secondary small" onclick="markDefaulted(currentLoanId)">Flag as defaulted</button>
+          <button class="btn danger small" onclick="deleteLoan(currentLoanId)">Delete loan</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEW LOAN -->
+    <section class="view" id="view-newloan">
+      <div class="view-head">
+        <div><h1>New loan</h1><p>Rates are pre-filled to the National Credit Act maximum for the selected category — you can override them.</p></div>
+      </div>
+      <div class="panel" style="max-width:640px;">
+        <form id="loanForm">
+          <div class="field">
+            <label>Client</label>
+            <select id="loanClient" required></select>
+          </div>
+          <div class="field">
+            <label>Credit category</label>
+            <select id="loanCategory">
+              <option value="mortgage">Mortgage agreement</option>
+              <option value="credit-facility">Credit facility (card / overdraft)</option>
+              <option value="unsecured" selected>Unsecured credit transaction (personal loan)</option>
+              <option value="developmental">Developmental credit agreement</option>
+              <option value="short-term">Short-term credit transaction (≤R8,000, ≤6 months)</option>
+              <option value="other">Other credit agreement</option>
+            </select>
+          </div>
+          <div class="rate-suggest" id="rateSuggestBox"></div>
+          <div class="grid2">
+            <div class="field">
+              <label>Principal amount (R)</label>
+              <input type="number" id="loanPrincipal" min="1" step="0.01" value="5000" required>
+            </div>
+            <div class="field">
+              <label>Interest rate applied <span class="hint">(% p/a, or % per month for short-term)</span></label>
+              <input type="number" id="loanRate" min="0" step="0.01" required>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Term (months)</label>
+              <input type="number" id="loanTerm" min="1" step="1" value="12" required>
+            </div>
+            <div class="field">
+              <label>Start date</label>
+              <input type="date" id="loanStart" required>
+            </div>
+          </div>
+          <div class="field">
+            <label>Repayment schedule</label>
+            <select id="loanFrequency">
+              <option value="fixed">Fixed — equal monthly installments</option>
+              <option value="custom">Custom — set my own period length</option>
+            </select>
+          </div>
+          <div class="field" id="customDaysField" style="display:none;">
+            <label>Days between installments</label>
+            <input type="number" id="loanCustomDays" min="1" step="1" value="30">
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Initiation fee (R) <span class="hint">optional</span></label>
+              <input type="number" id="loanFee" min="0" step="0.01" value="0">
+            </div>
+            <div class="field">
+              <label>Fee handling</label>
+              <select id="loanFeeMode">
+                <option value="upfront">Collected upfront (not added to loan)</option>
+                <option value="capitalize">Capitalized (added to principal)</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn">Create loan &amp; generate schedule</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- LEDGER -->
+    <section class="view" id="view-ledger">
+      <div class="view-head">
+        <div><h1>Transactions</h1><p>Every rand in and out of the business</p></div>
+        <button class="btn" onclick="openTxnModal()">+ Add transaction</button>
+      </div>
+      <div class="stat-grid" id="ledgerStats"></div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Client / loan</th><th>Note</th><th class="num">Amount</th></tr></thead>
+          <tbody id="ledgerTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- RATE GUIDE -->
+    <section class="view" id="view-rates">
+      <div class="view-head">
+        <div><h1>NCA rate guide</h1><p>Maximum prescribed interest rates under Section 103 of the National Credit Act, 34 of 2005</p></div>
+      </div>
+      <div class="panel">
+        <div class="field" style="max-width:260px;">
+          <label>Current SARB repo rate (%) <span class="hint">— update from sarb.co.za</span></label>
+          <input type="number" id="repoRateInput" step="0.01" min="0">
+        </div>
+        <table class="rate-table">
+          <thead><tr><th>Category</th><th>Formula</th><th class="num">Max rate at current repo</th></tr></thead>
+          <tbody id="rateGuideTable"></tbody>
+        </table>
+        <p class="note" style="margin-top:16px;">
+          <b>How to read this:</b> the NCA doesn't set one interest rate — it sets a ceiling per category of credit agreement, linked to the SARB repo rate at the time credit is granted. Most formulas are <span class="mono">(repo rate × 2.2) + a fixed margin</span>. Short-term credit transactions (small, short loans) instead have a flat cap of <b>5% per month</b>, not linked to the repo rate. These are maximums, not required rates — what you actually charge should reflect the client's risk.
+        </p>
+        <p class="note">
+          <b>In duplum rule:</b> under Section 103(5), interest that accrues while a consumer is in default may never exceed the outstanding principal at the time of default (i.e. total arrear interest is capped at 100% of the balance owing).
+        </p>
+        <p class="note">
+          <b>Note:</b> this tool applies the standard published NCA formulas as a guide for calculation purposes. Rates, fee caps and thresholds are reviewed periodically by the National Credit Regulator — verify the current gazetted figures before relying on this for legal or regulatory compliance. This is not legal or financial advice.
+        </p>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <div class="view-head"><div><h1>Settings</h1><p>Business details &amp; data</p></div></div>
+      <div class="panel" style="max-width:480px;">
+        <div class="field">
+          <label>Business name</label>
+          <input type="text" id="bizNameInput">
+        </div>
+        <div class="field">
+          <label>SARB repo rate used for suggested rates (%)</label>
+          <input type="number" id="repoRateInputSettings" step="0.01" min="0">
+        </div>
+        <button class="btn" onclick="saveSettings()">Save settings</button>
+      </div>
+      <div class="panel" style="max-width:480px;">
+        <h3>Data</h3>
+        <p class="panel-sub">Everything is stored locally in this browser (localStorage). Export a backup regularly.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn secondary small" onclick="exportData()">Export backup (.json)</button>
+          <label class="btn secondary small" style="display:inline-block;">
+            Import backup
+            <input type="file" id="importFile" accept="application/json" style="display:none;">
+          </label>
+          <button class="btn danger small" onclick="wipeAll()">Erase all data</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Client modal -->
+<div class="modal-bg" id="clientModalBg">
+  <div class="modal">
+    <h3>Add client</h3>
+    <form id="clientForm">
+      <div class="field"><label>Full name</label><input type="text" id="cName" required></div>
+      <div class="field"><label>ID number</label><input type="text" id="cId"></div>
+      <div class="field"><label>Phone</label><input type="tel" id="cPhone"></div>
+      <div class="field"><label>Email</label><input type="email" id="cEmail"></div>
+      <div class="field"><label>Address</label><textarea id="cAddress" rows="2"></textarea></div>
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" onclick="closeModal('clientModalBg')">Cancel</button>
+        <button type="submit" class="btn">Save client</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Transaction modal -->
+<div class="modal-bg" id="txnModalBg">
+  <div class="modal">
+    <h3>Add transaction</h3>
+    <form id="txnForm">
+      <div class="field">
+        <label>Type</label>
+        <select id="txType">
+          <option value="other-in">Other income</option>
+          <option value="other-out">Other expense</option>
+        </select>
+      </div>
+      <div class="field"><label>Date</label><input type="date" id="txDate" required></div>
+      <div class="field"><label>Amount (R)</label><input type="number" step="0.01" min="0.01" id="txAmount" required></div>
+      <div class="field"><label>Note</label><input type="text" id="txNote"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" onclick="closeModal('txnModalBg')">Cancel</button>
+        <button type="submit" class="btn">Save transaction</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Record payment modal -->
+<div class="modal-bg" id="payModalBg">
+  <div class="modal">
+    <h3>Record payment</h3>
+    <form id="payForm">
+      <input type="hidden" id="payLoanId">
+      <input type="hidden" id="payPeriod">
+      <div class="field"><label>Amount received (R)</label><input type="number" step="0.01" min="0.01" id="payAmount" required></div>
+      <div class="field"><label>Date received</label><input type="date" id="payDate" required></div>
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" onclick="closeModal('payModalBg')">Cancel</button>
+        <button type="submit" class="btn">Confirm payment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================= DATA LAYER ============================= */
+const STORE_KEY = 'llb_data_v1';
+let DB = null;
+
+function defaultDB(){
+  return {
+    settings:{ bizName:'Ledger & Lend', repoRate:7.00 },
+    clients:[],
+    loans:[],
+    transactions:[]
+  };
+}
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    DB = raw ? JSON.parse(raw) : defaultDB();
+    if(!DB.settings) DB.settings = defaultDB().settings;
+  }catch(e){ DB = defaultDB(); }
+}
+function saveDB(){ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
+function uid(prefix){ return prefix + '_' + Math.random().toString(36).slice(2,9); }
+
+/* ============================= NCA RATE LOGIC ============================= */
+const CATEGORY_META = {
+  'mortgage':          { label:'Mortgage agreement',            type:'annual', formula:r => r*2.2+5,  text:'(repo × 2.2) + 5%' },
+  'credit-facility':   { label:'Credit facility',               type:'annual', formula:r => r*2.2+10, text:'(repo × 2.2) + 10%' },
+  'unsecured':          { label:'Unsecured credit transaction',  type:'annual', formula:r => r*2.2+20, text:'(repo × 2.2) + 20%' },
+  'developmental':      { label:'Developmental credit agreement',type:'annual', formula:r => r*2.2+20, text:'(repo × 2.2) + 20%' },
+  'short-term':          { label:'Short-term credit transaction', type:'monthly', formula:r => 5,        text:'5% per month (flat, not repo-linked)' },
+  'other':               { label:'Other credit agreement',       type:'annual', formula:r => r*2.2+10, text:'(repo × 2.2) + 10%' },
+};
+
+function ncaMax(category){
+  const repo = DB.settings.repoRate;
+  const meta = CATEGORY_META[category];
+  const value = meta.formula(repo);
+  return { value, type:meta.type, text:meta.text, label:meta.label };
+}
+
+/* ============================= AMORTIZATION ============================= */
+// Reducing-balance amortization. rateAnnualPct: annual %, OR if basis='monthly' the ratePct is already a monthly rate.
+function buildSchedule({principal, ratePct, basis, termMonths, startDate, frequency, customDays}){
+  const periods = termMonths;
+  const start = new Date(startDate);
+  let periodRate;
+  const stepDays = frequency === 'custom' ? (customDays || 30) : 30;
+
+  if(basis === 'monthly'){
+    // short-term flat monthly cap, scaled if custom period length differs from ~30 days
+    periodRate = (ratePct/100) * (stepDays/30);
+  } else {
+    periodRate = (ratePct/100) * (stepDays/365);
+  }
+
+  let installment;
+  if(periodRate > 0){
+    installment = principal * periodRate / (1 - Math.pow(1+periodRate, -periods));
+  } else {
+    installment = principal / periods;
+  }
+
+  const schedule = [];
+  let balance = principal;
+  let due = new Date(start);
+  for(let i=1;i<=periods;i++){
+    due = new Date(due.getTime() + stepDays*24*3600*1000);
+    const interest = balance * periodRate;
+    let princ = installment - interest;
+    if(i === periods){ // clear rounding on final period
+      princ = balance;
+      installment = princ + interest;
+    }
+    const closing = balance - princ;
+    schedule.push({
+      period:i,
+      dueDate: due.toISOString().slice(0,10),
+      opening: round2(balance),
+      interest: round2(interest),
+      principal: round2(princ),
+      installment: round2(installment),
+      closing: round2(Math.max(closing,0)),
+      paid:false,
+      paidDate:null,
+      paidAmount:0
+    });
+    balance = closing;
+  }
+  return schedule;
+}
+function round2(n){ return Math.round((n+Number.EPSILON)*100)/100; }
+
+/* ============================= FORMATTERS ============================= */
+function fmtR(n){
+  const v = Number(n||0);
+  return 'R ' + v.toLocaleString('en-ZA', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function fmtDate(d){
+  if(!d) return '—';
+  const dt = new Date(d);
+  return dt.toLocaleDateString('en-ZA', {day:'2-digit', month:'short', year:'numeric'});
+}
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+
+/* ============================= NAVIGATION ============================= */
+const VIEW_LABELS = {
+  dashboard:'Dashboard', clients:'Clients', loans:'Loans', loandetail:'Loan detail',
+  newloan:'New loan', ledger:'Transactions', rates:'NCA rate guide', settings:'Settings'
+};
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('#mainNav button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.view===name);
+  });
+  document.querySelectorAll('#drawerNav button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.view===name);
+  });
+  const label = document.getElementById('mobileViewLabel');
+  if(label) label.textContent = VIEW_LABELS[name] || 'Dashboard';
+  closeDrawer();
+  window.scrollTo(0,0);
+  if(name==='dashboard') renderDashboard();
+  if(name==='clients') renderClients();
+  if(name==='loans') renderLoans();
+  if(name==='newloan') prepNewLoanForm();
+  if(name==='ledger') renderLedger();
+  if(name==='rates') renderRateGuide();
+  if(name==='settings') renderSettings();
+}
+document.getElementById('mainNav').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-view]');
+  if(!btn) return;
+  showView(btn.dataset.view);
+});
+document.getElementById('drawerNav').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-view]');
+  if(!btn) return;
+  showView(btn.dataset.view);
+});
+document.getElementById('hamburgerBtn').addEventListener('click', openDrawer);
+document.getElementById('drawerCloseBtn').addEventListener('click', closeDrawer);
+document.getElementById('drawerBg').addEventListener('click', e=>{
+  if(e.target === e.currentTarget) closeDrawer();
+});
+function openDrawer(){ document.getElementById('drawerBg').classList.add('active'); }
+function closeDrawer(){ document.getElementById('drawerBg').classList.remove('active'); }
+
+/* ============================= LOAN STATUS / DERIVED ============================= */
+function refreshLoanStatuses(){
+  const today = todayStr();
+  DB.loans.forEach(loan=>{
+    if(loan.status === 'defaulted') return;
+    const unpaid = loan.schedule.filter(p=>!p.paid);
+    if(unpaid.length===0){ loan.status='paid'; return; }
+    const anyOverdue = unpaid.some(p=>p.dueDate < today);
+    loan.status = anyOverdue ? 'overdue' : 'active';
+  });
+}
+function loanOutstanding(loan){
+  const unpaid = loan.schedule.filter(p=>!p.paid);
+  if(unpaid.length===0) return 0;
+  return round2(unpaid.reduce((s,p)=>s+p.installment,0));
+}
+function clientName(id){ const c = DB.clients.find(c=>c.id===id); return c? c.name : '—'; }
+
+/* ============================= DASHBOARD ============================= */
+function renderDashboard(){
+  document.getElementById('todayLabel').textContent = new Date().toLocaleDateString('en-ZA',{weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  refreshLoanStatuses(); saveDB();
+
+  // tape
+  const tape = document.getElementById('tape');
+  const recent = [...DB.transactions].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20);
+  if(recent.length===0){
+    tape.innerHTML = '<div class="tape-empty">No transactions yet — record a loan or add one manually.</div>';
+  } else {
+    tape.innerHTML = recent.map(t=>{
+      const isIn = t.type==='repayment' || t.type==='other-in';
+      return `<div class="tape-item">
+        <div class="t-date mono">${fmtDate(t.date)}</div>
+        <div class="t-desc">${t.note||typeLabel(t.type)}</div>
+        <div class="t-amt mono ${isIn?'in':'out'}">${isIn?'+':'−'}${fmtR(t.amount)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  const activeLoans = DB.loans.filter(l=>l.status==='active'||l.status==='overdue');
+  const overdueLoans = DB.loans.filter(l=>l.status==='overdue');
+  const totalOutstanding = round2(activeLoans.reduce((s,l)=>s+loanOutstanding(l),0));
+  const totalDisbursed = round2(DB.transactions.filter(t=>t.type==='disbursement').reduce((s,t)=>s+t.amount,0));
+  const totalCollected = round2(DB.transactions.filter(t=>t.type==='repayment').reduce((s,t)=>s+t.amount,0));
+  const overdueAmt = round2(overdueLoans.reduce((s,l)=>{
+    return s + l.schedule.filter(p=>!p.paid && p.dueDate < todayStr()).reduce((s2,p)=>s2+p.installment,0);
+  },0));
+
+  document.getElementById('statGrid').innerHTML = `
+    ${statCard('Clients', DB.clients.length, '')}
+    ${statCard('Active loans', activeLoans.length, overdueLoans.length+' overdue', overdueLoans.length?'rust':'')}
+    ${statCard('Outstanding balance', fmtR(totalOutstanding), 'across all active loans','gold')}
+    ${statCard('Total disbursed', fmtR(totalDisbursed), 'lifetime')}
+    ${statCard('Total collected', fmtR(totalCollected), 'lifetime repayments','green')}
+    ${statCard('Overdue amount', fmtR(overdueAmt), overdueLoans.length+' loan(s) affected', overdueAmt>0?'rust':'')}
+  `;
+
+  const tbody = document.getElementById('overdueTable');
+  const rows = [];
+  overdueLoans.forEach(l=>{
+    const overdueP = l.schedule.filter(p=>!p.paid && p.dueDate < todayStr()).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+    if(overdueP.length===0) return;
+    const oldest = overdueP[0];
+    const dueAmt = round2(overdueP.reduce((s,p)=>s+p.installment,0));
+    rows.push(`<tr>
+      <td class="strong" data-label="Client">${clientName(l.clientId)}</td>
+      <td data-label="Loan">${l.id}</td>
+      <td data-label="Category">${CATEGORY_META[l.category].label}</td>
+      <td class="num flag" data-label="Overdue since">${fmtDate(oldest.dueDate)}</td>
+      <td class="num flag" data-label="Amount due">${fmtR(dueAmt)}</td>
+      <td data-label=""><button class="btn secondary small" onclick="openLoanDetail('${l.id}')">View</button></td>
+    </tr>`);
+  });
+  tbody.innerHTML = rows.length ? rows.join('') : '<tr class="empty-row"><td colspan="6">Nothing overdue — good position.</td></tr>';
+}
+function statCard(label,value,foot,color){
+  return `<div class="stat-card"><div class="label">${label}</div><div class="value ${color||''}">${value}</div>${foot?`<div class="foot">${foot}</div>`:''}</div>`;
+}
+function typeLabel(t){
+  return {disbursement:'Loan disbursed', repayment:'Repayment received', 'other-in':'Income','other-out':'Expense'}[t] || t;
+}
+
+/* ============================= CLIENTS ============================= */
+function openClientModal(){ document.getElementById('clientModalBg').classList.add('active'); }
+function closeModal(id){ document.getElementById(id).classList.remove('active'); document.getElementById(id).querySelector('form')?.reset(); }
+
+document.getElementById('clientForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const c = {
+    id: uid('cl'),
+    name: document.getElementById('cName').value.trim(),
+    idNumber: document.getElementById('cId').value.trim(),
+    phone: document.getElementById('cPhone').value.trim(),
+    email: document.getElementById('cEmail').value.trim(),
+    address: document.getElementById('cAddress').value.trim(),
+    createdAt: todayStr()
+  };
+  DB.clients.push(c); saveDB();
+  closeModal('clientModalBg');
+  renderClients(); toast('Client added');
+});
+
+function renderClients(){
+  const tbody = document.getElementById('clientsTable');
+  if(DB.clients.length===0){
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No clients yet. Add your first borrower.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = DB.clients.map(c=>{
+    const loans = DB.loans.filter(l=>l.clientId===c.id);
+    const active = loans.filter(l=>l.status==='active'||l.status==='overdue');
+    const outstanding = round2(active.reduce((s,l)=>s+loanOutstanding(l),0));
+    return `<tr>
+      <td class="strong" data-label="Name">${c.name}</td>
+      <td data-label="ID number">${c.idNumber||'—'}</td>
+      <td data-label="Phone">${c.phone||'—'}</td>
+      <td data-label="Email">${c.email||'—'}</td>
+      <td class="num" data-label="Active loans">${active.length}</td>
+      <td class="num" data-label="Outstanding">${fmtR(outstanding)}</td>
+      <td data-label=""><button class="btn secondary small" onclick="deleteClient('${c.id}')">Remove</button></td>
+    </tr>`;
+  }).join('');
+}
+function deleteClient(id){
+  if(DB.loans.some(l=>l.clientId===id)){ toast('Cannot remove — client has loan history'); return; }
+  if(!confirm('Remove this client?')) return;
+  DB.clients = DB.clients.filter(c=>c.id!==id); saveDB(); renderClients();
+}
+
+/* ============================= NEW LOAN ============================= */
+function prepNewLoanForm(){
+  const sel = document.getElementById('loanClient');
+  sel.innerHTML = DB.clients.length
+    ? DB.clients.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')
+    : '<option value="">Add a client first</option>';
+  document.getElementById('loanStart').value = todayStr();
+  updateRateSuggestion();
+}
+document.getElementById('loanCategory').addEventListener('change', updateRateSuggestion);
+document.getElementById('loanFrequency').addEventListener('change', e=>{
+  document.getElementById('customDaysField').style.display = e.target.value==='custom' ? 'block':'none';
+});
+
+function updateRateSuggestion(){
+  const cat = document.getElementById('loanCategory').value;
+  const max = ncaMax(cat);
+  const box = document.getElementById('rateSuggestBox');
+  const unit = max.type==='monthly' ? '% / month' : '% p/a';
+  box.innerHTML = `NCA maximum for <b>${max.label}</b>: <span class="big">${max.value.toFixed(2)}${unit}</span><br>
+    Formula: ${max.text} · based on repo rate ${DB.settings.repoRate}%`;
+  document.getElementById('loanRate').value = max.value.toFixed(2);
+  document.getElementById('loanRate').dataset.max = max.value;
+  document.getElementById('loanRate').dataset.basis = max.type;
+}
+
+document.getElementById('loanForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const clientId = document.getElementById('loanClient').value;
+  if(!clientId){ toast('Add a client first'); return; }
+  const category = document.getElementById('loanCategory').value;
+  let principal = parseFloat(document.getElementById('loanPrincipal').value);
+  const ratePct = parseFloat(document.getElementById('loanRate').value);
+  const maxRate = parseFloat(document.getElementById('loanRate').dataset.max);
+  const basis = document.getElementById('loanRate').dataset.basis;
+  const term = parseInt(document.getElementById('loanTerm').value);
+  const start = document.getElementById('loanStart').value;
+  const frequency = document.getElementById('loanFrequency').value;
+  const customDays = parseInt(document.getElementById('loanCustomDays').value) || 30;
+  const fee = parseFloat(document.getElementById('loanFee').value) || 0;
+  const feeMode = document.getElementById('loanFeeMode').value;
+
+  if(category==='short-term' && (principal>8000 || term>6)){
+    if(!confirm('Short-term credit transactions are capped at R8,000 principal and 6 months under the NCA. Continue anyway?')) return;
+  }
+  if(ratePct > maxRate + 0.0001){
+    if(!confirm(`This rate (${ratePct}%) exceeds the NCA maximum (${maxRate.toFixed(2)}%) for this category. Continue anyway?`)) return;
+  }
+
+  if(feeMode==='capitalize') principal += fee;
+
+  const schedule = buildSchedule({principal, ratePct, basis, termMonths:term, startDate:start, frequency, customDays});
+
+  const loan = {
+    id: uid('ln'),
+    clientId, category, principalOriginal:principal, ratePct, basis, termMonths:term,
+    startDate:start, frequency, customDays, fee, feeMode, status:'active',
+    schedule, createdAt: todayStr()
+  };
+  DB.loans.push(loan);
+
+  DB.transactions.push({
+    id: uid('tx'), date:start, type:'disbursement', amount:principal - (feeMode==='capitalize'?fee:0),
+    loanId:loan.id, clientId, note:`Loan disbursed — ${CATEGORY_META[category].label}`
+  });
+  if(fee>0 && feeMode==='upfront'){
+    DB.transactions.push({id:uid('tx'), date:start, type:'other-in', amount:fee, loanId:loan.id, clientId, note:'Initiation fee collected'});
+  }
+  saveDB();
+  toast('Loan created');
+  e.target.reset();
+  openLoanDetail(loan.id);
+});
+
+/* ============================= LOANS LIST ============================= */
+let loanFilter = 'all';
+document.getElementById('loanTabs').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-status]'); if(!btn) return;
+  loanFilter = btn.dataset.status;
+  document.querySelectorAll('#loanTabs button').forEach(b=>b.classList.toggle('active', b===btn));
+  renderLoans();
+});
+function renderLoans(){
+  refreshLoanStatuses(); saveDB();
+  const tbody = document.getElementById('loansTable');
+  let list = DB.loans;
+  if(loanFilter!=='all') list = list.filter(l=>l.status===loanFilter);
+  if(list.length===0){
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="8">No loans in this view.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = [...list].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(l=>{
+    const unit = l.basis==='monthly' ? '%/mo' : '%p.a.';
+    return `<tr>
+      <td class="strong" data-label="Client">${clientName(l.clientId)}</td>
+      <td data-label="Category">${CATEGORY_META[l.category].label}</td>
+      <td class="num" data-label="Principal">${fmtR(l.principalOriginal)}</td>
+      <td class="num" data-label="Rate">${l.ratePct}${unit}</td>
+      <td class="num" data-label="Term">${l.termMonths} mo</td>
+      <td class="num" data-label="Outstanding">${fmtR(loanOutstanding(l))}</td>
+      <td data-label="Status"><span class="badge ${l.status}">${l.status}</span></td>
+      <td data-label=""><button class="btn secondary small" onclick="openLoanDetail('${l.id}')">Open</button></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============================= LOAN DETAIL ============================= */
+let currentLoanId = null;
+function openLoanDetail(id){
+  currentLoanId = id;
+  showView('loandetail');
+  renderLoanDetail();
+}
+function renderLoanDetail(){
+  const l = DB.loans.find(l=>l.id===currentLoanId);
+  if(!l){ showView('loans'); return; }
+  document.getElementById('ldTitle').textContent = clientName(l.clientId) + ' — ' + CATEGORY_META[l.category].label;
+  document.getElementById('ldSub').textContent = `Loan ${l.id} · started ${fmtDate(l.startDate)} · ${l.termMonths} periods`;
+
+  const paidCount = l.schedule.filter(p=>p.paid).length;
+  document.getElementById('ldStats').innerHTML = `
+    ${statCard('Status', `<span class="badge ${l.status}">${l.status}</span>`,'')}
+    ${statCard('Principal', fmtR(l.principalOriginal),'')}
+    ${statCard('Rate', l.ratePct + (l.basis==='monthly'?'%/mo':'%p.a.'),'')}
+    ${statCard('Outstanding', fmtR(loanOutstanding(l)),'', 'gold')}
+    ${statCard('Installments paid', paidCount+' / '+l.schedule.length,'')}
+  `;
+  document.getElementById('ldScheduleSub').textContent = l.frequency==='custom'
+    ? `Custom schedule — every ${l.customDays} days`
+    : 'Fixed monthly installments (reducing balance)';
+
+  document.getElementById('ldTable').innerHTML = l.schedule.map(p=>{
+    const overdue = !p.paid && p.dueDate < todayStr();
+    const status = p.paid ? '<span class="badge paid">paid</span>' : overdue ? '<span class="badge overdue">overdue</span>' : '<span class="badge active">upcoming</span>';
+    return `<tr>
+      <td class="num" data-label="#">${p.period}</td>
+      <td data-label="Due date">${fmtDate(p.dueDate)}</td>
+      <td class="num" data-label="Opening balance">${fmtR(p.opening)}</td>
+      <td class="num" data-label="Interest">${fmtR(p.interest)}</td>
+      <td class="num" data-label="Principal">${fmtR(p.principal)}</td>
+      <td class="num strong" data-label="Installment">${fmtR(p.installment)}</td>
+      <td class="num" data-label="Closing balance">${fmtR(p.closing)}</td>
+      <td data-label="Status">${status}</td>
+      <td data-label="">${p.paid ? '—' : `<button class="btn secondary small" onclick="openPayModal('${l.id}',${p.period})">Record payment</button>`}</td>
+    </tr>`;
+  }).join('');
+}
+function openPayModal(loanId, period){
+  const l = DB.loans.find(l=>l.id===loanId);
+  const p = l.schedule.find(p=>p.period===period);
+  document.getElementById('payLoanId').value = loanId;
+  document.getElementById('payPeriod').value = period;
+  document.getElementById('payAmount').value = p.installment;
+  document.getElementById('payDate').value = todayStr();
+  document.getElementById('payModalBg').classList.add('active');
+}
+document.getElementById('payForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const loanId = document.getElementById('payLoanId').value;
+  const period = parseInt(document.getElementById('payPeriod').value);
+  const amount = parseFloat(document.getElementById('payAmount').value);
+  const date = document.getElementById('payDate').value;
+  const l = DB.loans.find(l=>l.id===loanId);
+  const p = l.schedule.find(p=>p.period===period);
+  p.paid = true; p.paidDate = date; p.paidAmount = amount;
+  DB.transactions.push({id:uid('tx'), date, type:'repayment', amount, loanId, clientId:l.clientId, note:`Installment ${period} — ${clientName(l.clientId)}`});
+  saveDB();
+  closeModal('payModalBg');
+  renderLoanDetail(); renderLoans();
+  toast('Payment recorded');
+});
+function markDefaulted(loanId){
+  if(!confirm('Flag this loan as defaulted?')) return;
+  const l = DB.loans.find(l=>l.id===loanId);
+  l.status = 'defaulted'; saveDB();
+  renderLoanDetail(); renderLoans();
+  toast('Loan flagged as defaulted');
+}
+function deleteLoan(loanId){
+  if(!confirm('Delete this loan and its transaction history? This cannot be undone.')) return;
+  DB.loans = DB.loans.filter(l=>l.id!==loanId);
+  DB.transactions = DB.transactions.filter(t=>t.loanId!==loanId);
+  saveDB();
+  showView('loans');
+  toast('Loan deleted');
+}
+
+/* ============================= LEDGER ============================= */
+function openTxnModal(){
+  document.getElementById('txDate').value = todayStr();
+  document.getElementById('txnModalBg').classList.add('active');
+}
+document.getElementById('txnForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  DB.transactions.push({
+    id:uid('tx'), date:document.getElementById('txDate').value, type:document.getElementById('txType').value,
+    amount:parseFloat(document.getElementById('txAmount').value), note:document.getElementById('txNote').value.trim(),
+    loanId:null, clientId:null
+  });
+  saveDB(); closeModal('txnModalBg'); renderLedger(); toast('Transaction added');
+});
+function renderLedger(){
+  const totalIn = round2(DB.transactions.filter(t=>t.type==='repayment'||t.type==='other-in').reduce((s,t)=>s+t.amount,0));
+  const totalOut = round2(DB.transactions.filter(t=>t.type==='disbursement'||t.type==='other-out').reduce((s,t)=>s+t.amount,0));
+  document.getElementById('ledgerStats').innerHTML = `
+    ${statCard('Total in', fmtR(totalIn),'repayments + other income','green')}
+    ${statCard('Total out', fmtR(totalOut),'disbursements + expenses','rust')}
+    ${statCard('Net position', fmtR(round2(totalIn-totalOut)),'','gold')}
+  `;
+  const tbody = document.getElementById('ledgerTable');
+  const list = [...DB.transactions].sort((a,b)=>b.date.localeCompare(a.date));
+  if(list.length===0){ tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No transactions recorded yet.</td></tr>'; return; }
+  tbody.innerHTML = list.map(t=>{
+    const isIn = t.type==='repayment'||t.type==='other-in';
+    return `<tr>
+      <td data-label="Date">${fmtDate(t.date)}</td>
+      <td data-label="Type">${typeLabel(t.type)}</td>
+      <td data-label="Client / loan">${t.clientId ? clientName(t.clientId) : '—'}</td>
+      <td data-label="Note">${t.note||'—'}</td>
+      <td class="num ${isIn?'':''}" data-label="Amount" style="color:${isIn?'var(--green)':'var(--rust)'}">${isIn?'+':'−'}${fmtR(t.amount)}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============================= RATE GUIDE ============================= */
+function renderRateGuide(){
+  document.getElementById('repoRateInput').value = DB.settings.repoRate;
+  const tbody = document.getElementById('rateGuideTable');
+  tbody.innerHTML = Object.keys(CATEGORY_META).map(k=>{
+    const m = CATEGORY_META[k]; const max = ncaMax(k);
+    const unit = max.type==='monthly' ? '% / month' : '% p.a.';
+    return `<tr><td data-label="Category">${m.label}</td><td class="mono" data-label="Formula">${m.text}</td><td class="num strong mono" data-label="Max rate">${max.value.toFixed(2)}${unit}</td></tr>`;
+  }).join('');
+}
+document.getElementById('repoRateInput').addEventListener('change', e=>{
+  DB.settings.repoRate = parseFloat(e.target.value)||0;
+  saveDB(); renderRateGuide();
+});
+
+/* ============================= SETTINGS ============================= */
+function renderSettings(){
+  document.getElementById('bizNameInput').value = DB.settings.bizName;
+  document.getElementById('repoRateInputSettings').value = DB.settings.repoRate;
+}
+function saveSettings(){
+  DB.settings.bizName = document.getElementById('bizNameInput').value.trim() || 'Ledger & Lend';
+  DB.settings.repoRate = parseFloat(document.getElementById('repoRateInputSettings').value) || 0;
+  saveDB();
+  document.getElementById('bizNameDisplay').textContent = DB.settings.bizName;
+  document.getElementById('bizNameDisplayMobile').textContent = DB.settings.bizName;
+  toast('Settings saved');
+}
+function exportData(){
+  const blob = new Blob([JSON.stringify(DB,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'loan-book-backup-'+todayStr()+'.json';
+  a.click(); URL.revokeObjectURL(url);
+}
+document.getElementById('importFile').addEventListener('change', e=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    try{
+      const data = JSON.parse(ev.target.result);
+      if(!data.clients || !data.loans || !data.transactions) throw new Error('bad shape');
+      DB = data; saveDB();
+      toast('Backup imported'); showView('dashboard');
+    }catch(err){ toast('Import failed — invalid file'); }
+  };
+  reader.readAsText(file);
+});
+function wipeAll(){
+  if(!confirm('This will permanently erase every client, loan and transaction. Continue?')) return;
+  DB = defaultDB(); saveDB();
+  document.getElementById('bizNameDisplay').textContent = DB.settings.bizName;
+  document.getElementById('bizNameDisplayMobile').textContent = DB.settings.bizName;
+  toast('All data erased'); showView('dashboard');
+}
+
+/* ============================= MISC ============================= */
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+document.querySelectorAll('.modal-bg').forEach(bg=>{
+  bg.addEventListener('click', e=>{ if(e.target===bg) bg.classList.remove('active'); });
+});
+
+/* ============================= INIT ============================= */
+loadDB();
+document.getElementById('bizNameDisplay').textContent = DB.settings.bizName;
+document.getElementById('bizNameDisplayMobile').textContent = DB.settings.bizName;
+renderDashboard();
+</script>
+</body>
+</html>
